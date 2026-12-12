@@ -1,0 +1,1590 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VELOX CUP — Official Tournament Leaderboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,600;0,700;0,800;0,900;1,900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-main: #050508;
+      --bg-card: rgba(13, 13, 22, 0.86);
+      --bg-card-hover: rgba(24, 21, 40, 0.96);
+      --purple-primary: #8b2cf5;
+      --purple-bright: #a855f7;
+      --purple-neon: #c084fc;
+      --purple-glow: rgba(139, 44, 245, 0.42);
+      --border-subtle: rgba(168, 85, 247, 0.22);
+      --border-bright: rgba(192, 132, 252, 0.58);
+      --text-main: #ffffff;
+      --text-muted: #9ca3af;
+      --gold: #fbbf24;
+      --silver: #e2e8f0;
+      --bronze: #fb923c;
+      --success: #34d399;
+      --danger: #f87171;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      font-family: 'Inter', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    .bg-scene {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% -15%, rgba(139, 44, 245, 0.32), transparent 55%),
+        linear-gradient(180deg, #07070d 0%, #040407 100%);
+    }
+
+    .bg-grid {
+      position: absolute;
+      inset: -60px;
+      background-image:
+        linear-gradient(rgba(168, 85, 247, 0.055) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(168, 85, 247, 0.055) 1px, transparent 1px);
+      background-size: 48px 48px;
+      animation: gridDrift 22s linear infinite;
+      mask-image: radial-gradient(ellipse at 50% 25%, black 35%, transparent 82%);
+      -webkit-mask-image: radial-gradient(ellipse at 50% 25%, black 35%, transparent 82%);
+    }
+
+    @keyframes gridDrift {
+      0% { transform: translateY(0); }
+      100% { transform: translateY(48px); }
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(90px);
+      opacity: 0.45;
+      animation: orbFloat 14s ease-in-out infinite alternate;
+    }
+
+    .orb-1 { width: 440px; height: 440px; background: #7e22ce; top: -120px; left: 12%; }
+    .orb-2 { width: 380px; height: 380px; background: #9333ea; top: 24%; right: -80px; animation-delay: -5s; animation-duration: 18s; }
+    .orb-3 { width: 340px; height: 340px; background: #4c1d95; bottom: -100px; left: -60px; animation-delay: -9s; animation-duration: 16s; }
+
+    @keyframes orbFloat {
+      0% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(35px, 28px) scale(1.08); }
+      100% { transform: translate(-25px, 45px) scale(0.95); }
+    }
+
+    .particles { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+
+    .particle {
+      position: absolute;
+      bottom: -12px;
+      border-radius: 50%;
+      background: #c084fc;
+      box-shadow: 0 0 10px #a855f7, 0 0 18px #8b2cf5;
+      opacity: 0;
+      animation: particleRise linear infinite;
+    }
+
+    @keyframes particleRise {
+      0% { transform: translateY(0) scale(0.7); opacity: 0; }
+      15% { opacity: 0.85; }
+      85% { opacity: 0.45; }
+      100% { transform: translateY(-105vh) scale(1.3); opacity: 0; }
+    }
+
+    .gate-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(5, 5, 10, 0.88);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+
+    .gate-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .gate-card {
+      width: 100%;
+      max-width: 420px;
+      background: linear-gradient(180deg, rgba(20, 18, 36, 0.96) 0%, rgba(10, 10, 18, 0.98) 100%);
+      border: 1px solid var(--border-bright);
+      border-radius: 22px;
+      padding: 32px 26px;
+      text-align: center;
+      box-shadow: 0 25px 70px -15px rgba(139, 44, 245, 0.55);
+      animation: cardPop 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .gate-title {
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 900;
+      font-style: italic;
+      font-size: 26px;
+      text-transform: uppercase;
+      margin: 14px 0 8px;
+    }
+
+    .gate-sub {
+      color: var(--text-muted);
+      font-size: 13px;
+      line-height: 1.55;
+      margin-bottom: 22px;
+    }
+
+    .gate-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .gate-form {
+      display: none;
+      text-align: left;
+      margin-top: 18px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .gate-form.open { display: block; }
+
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 26px 20px 72px;
+    }
+
+    .reveal {
+      opacity: 0;
+      transform: translateY(22px);
+      animation: revealUp 0.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .delay-1 { animation-delay: 0.08s; }
+    .delay-2 { animation-delay: 0.16s; }
+    .delay-3 { animation-delay: 0.24s; }
+    .delay-4 { animation-delay: 0.32s; }
+
+    @keyframes revealUp { to { opacity: 1; transform: translateY(0); } }
+    @keyframes cardPop {
+      from { opacity: 0; transform: translateY(18px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 24px;
+      background: rgba(13, 13, 22, 0.78);
+      border: 1px solid var(--border-subtle);
+      border-radius: 18px;
+      backdrop-filter: blur(16px);
+      margin-bottom: 42px;
+      flex-wrap: wrap;
+      gap: 14px;
+      box-shadow: 0 12px 35px -15px rgba(0, 0, 0, 0.85);
+    }
+
+    .logo-wrap { display: flex; align-items: center; gap: 14px; }
+    .logo-swoosh { position: relative; display: inline-flex; align-items: center; padding: 4px 10px; }
+
+    .logo-swoosh::before {
+      content: "";
+      position: absolute;
+      inset: -2px -6px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      border-top-color: #9333ea;
+      border-bottom-color: #7e22ce;
+      transform: rotate(-8deg);
+      filter: drop-shadow(0 0 8px rgba(147, 51, 234, 0.75));
+    }
+
+    .logo-mark {
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 900;
+      font-style: italic;
+      font-size: 27px;
+      letter-spacing: 1.5px;
+      display: flex;
+      align-items: center;
+    }
+
+    .logo-mark .vel { color: #ffffff; }
+    .logo-mark .ox {
+      background: linear-gradient(135deg, #c084fc, #7e22ce);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 14px rgba(139, 44, 245, 0.75));
+    }
+
+    .cup-badge {
+      background: linear-gradient(135deg, rgba(139, 44, 245, 0.28), rgba(88, 28, 135, 0.14));
+      border: 1px solid rgba(192, 132, 252, 0.45);
+      color: #e9d5ff;
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 800;
+      font-size: 11px;
+      letter-spacing: 2px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+
+    .nav-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.32);
+      color: #6ee7b7;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 999px;
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      background: #10b981;
+      border-radius: 50%;
+      box-shadow: 0 0 10px #10b981;
+      animation: pulse 1.6s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.4); opacity: 0.45; }
+    }
+
+    .hero { text-align: center; margin-bottom: 42px; }
+
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--purple-neon);
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 800;
+      font-size: 12px;
+      letter-spacing: 3.5px;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: rgba(139, 44, 245, 0.1);
+      border: 1px solid rgba(168, 85, 247, 0.25);
+    }
+
+    .hero h1 {
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 900;
+      font-style: italic;
+      font-size: clamp(36px, 6.2vw, 62px);
+      line-height: 1.03;
+      letter-spacing: -0.5px;
+      margin-bottom: 14px;
+      text-transform: uppercase;
+      text-shadow: 0 10px 35px rgba(139, 44, 245, 0.35);
+    }
+
+    .hero h1 span {
+      background: linear-gradient(90deg, #ffffff 0%, #d8b4fe 45%, #9333ea 85%, #c084fc 100%);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: gradientFlow 5s ease infinite;
+    }
+
+    @keyframes gradientFlow {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .hero p { color: var(--text-muted); max-width: 610px; margin: 0 auto; font-size: 15px; line-height: 1.65; }
+
+    .scoring-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px; }
+
+    .section-tag {
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 800;
+      font-size: 12px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: #d8b4fe;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-tag::before {
+      content: "";
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      background: linear-gradient(135deg, #c084fc, #7e22ce);
+      box-shadow: 0 0 10px #a855f7;
+    }
+
+    .scoring-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .score-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 18px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      backdrop-filter: blur(12px);
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.28s ease;
+    }
+
+    .score-card:hover { transform: translateY(-4px) scale(1.01); border-color: var(--border-bright); }
+    .score-card.highlight-win { border-color: rgba(251, 191, 36, 0.35); background: linear-gradient(135deg, rgba(251, 191, 36, 0.08), rgba(13, 13, 22, 0.88)); }
+
+    .score-label { color: var(--text-muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; }
+    .score-title { font-family: 'Montserrat', sans-serif; font-weight: 800; font-size: 15px; margin-top: 4px; }
+    .score-sub { color: #a78bfa; font-size: 11px; margin-top: 3px; font-weight: 500; }
+
+    .score-val {
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 900;
+      font-size: 21px;
+      color: #e9d5ff;
+      background: linear-gradient(135deg, rgba(147, 51, 234, 0.28), rgba(88, 28, 135, 0.28));
+      border: 1px solid rgba(192, 132, 252, 0.38);
+      padding: 8px 13px;
+      border-radius: 12px;
+      white-space: nowrap;
+    }
+
+    .highlight-win .score-val {
+      color: var(--gold);
+      background: rgba(251, 191, 36, 0.14);
+      border-color: rgba(251, 191, 36, 0.4);
+    }
+
+    .drawer {
+      background: rgba(14, 14, 24, 0.94);
+      border: 1px solid var(--border-subtle);
+      border-radius: 18px;
+      padding: 0 22px;
+      max-height: 0;
+      overflow: hidden;
+      opacity: 0;
+      margin-bottom: 0;
+      backdrop-filter: blur(16px);
+      transition: max-height 0.45s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.35s ease, padding 0.35s ease, margin-bottom 0.35s ease;
+    }
+
+    .drawer.open {
+      max-height: 1800px;
+      opacity: 1;
+      padding: 22px;
+      margin-bottom: 30px;
+    }
+
+    .rules-grid, .admin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 820px) { .rules-grid, .admin-grid { grid-template-columns: 1fr; } }
+
+    .tier-list { display: flex; flex-direction: column; gap: 8px; }
+
+    .tier-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(168, 85, 247, 0.14);
+      border-radius: 10px;
+      font-size: 13px;
+    }
+
+    .tier-row strong { color: #c084fc; font-family: 'Montserrat', sans-serif; }
+
+    .box-panel {
+      background: rgba(139, 44, 245, 0.07);
+      border: 1px solid rgba(168, 85, 247, 0.25);
+      border-radius: 14px;
+      padding: 18px;
+    }
+
+    .box-panel h4 { font-family: 'Montserrat', sans-serif; font-size: 14px; margin-bottom: 12px; color: #f3e8ff; }
+    .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 4px; }
+
+    .field input, .field textarea {
+      width: 100%;
+      background: #08080f;
+      border: 1px solid var(--border-subtle);
+      color: #fff;
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-family: 'Inter', sans-serif;
+      outline: none;
+    }
+
+    .field input:focus, .field textarea:focus { border-color: var(--purple-neon); }
+    .field textarea { min-height: 112px; resize: vertical; font-family: monospace; }
+
+    .imported-panel {
+      margin-top: 18px;
+      background: rgba(139, 44, 245, 0.07);
+      border: 1px solid rgba(168, 85, 247, 0.25);
+      border-radius: 14px;
+      padding: 18px;
+    }
+
+    .imported-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .imported-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .imported-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      background: rgba(8, 8, 15, 0.75);
+      border: 1px solid rgba(168, 85, 247, 0.18);
+      border-radius: 10px;
+      flex-wrap: wrap;
+    }
+
+    .imported-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .imported-name {
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 800;
+      font-size: 13px;
+      color: #f3e8ff;
+      word-break: break-all;
+    }
+
+    .imported-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .btn-danger {
+      background: rgba(248, 113, 113, 0.14);
+      color: var(--danger);
+      border: 1px solid rgba(248, 113, 113, 0.38);
+      padding: 8px 13px;
+      font-size: 11px;
+    }
+
+    .btn-danger:hover {
+      background: rgba(248, 113, 113, 0.26);
+      border-color: var(--danger);
+    }
+
+    .sim-result {
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 900;
+      font-size: 16px;
+      color: #c084fc;
+      text-align: center;
+      padding: 11px;
+      background: rgba(5, 5, 8, 0.7);
+      border-radius: 10px;
+      margin-top: 8px;
+    }
+
+    .feedback-msg { margin-top: 10px; font-size: 12px; font-weight: 600; min-height: 18px; }
+    .feedback-ok { color: var(--success); }
+    .feedback-err { color: var(--danger); }
+
+    .podium-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+      margin-bottom: 36px;
+      align-items: end;
+    }
+
+    @media (max-width: 780px) { .podium-grid { grid-template-columns: 1fr; } }
+
+    .podium-card {
+      background: linear-gradient(180deg, rgba(24, 22, 42, 0.94) 0%, rgba(11, 11, 19, 0.98) 100%);
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      padding: 24px 20px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+      backdrop-filter: blur(14px);
+      transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+      animation: cardPop 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .podium-card:hover { transform: translateY(-6px); }
+
+    .podium-card.first {
+      border-color: rgba(251, 191, 36, 0.65);
+      box-shadow: 0 0 50px -10px rgba(251, 191, 36, 0.35);
+      padding-top: 34px;
+      padding-bottom: 30px;
+    }
+
+    .podium-card.second { border-color: rgba(226, 232, 240, 0.4); }
+    .podium-card.third { border-color: rgba(251, 146, 60, 0.4); }
+
+    .podium-crown { font-size: 26px; margin-bottom: 6px; display: inline-block; animation: crownFloat 2.8s ease-in-out infinite; }
+
+    @keyframes crownFloat {
+      0%, 100% { transform: translateY(0) rotate(-3deg); }
+      50% { transform: translateY(-5px) rotate(3deg); }
+    }
+
+    .podium-rank {
+      display: inline-block;
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 900;
+      font-size: 11px;
+      letter-spacing: 1.6px;
+      padding: 5px 13px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+      text-transform: uppercase;
+    }
+
+    .first .podium-rank { background: rgba(251, 191, 36, 0.18); color: var(--gold); border: 1px solid rgba(251, 191, 36, 0.4); }
+    .second .podium-rank { background: rgba(226, 232, 240, 0.14); color: var(--silver); border: 1px solid rgba(226, 232, 240, 0.3); }
+    .third .podium-rank { background: rgba(251, 146, 60, 0.16); color: var(--bronze); border: 1px solid rgba(251, 146, 60, 0.3); }
+
+    .podium-nick { font-family: 'Montserrat', sans-serif; font-weight: 900; font-size: 20px; margin-bottom: 6px; word-break: break-word; }
+    .podium-pts { font-family: 'Montserrat', sans-serif; font-weight: 900; font-size: 32px; color: #ffffff; margin-bottom: 12px; }
+    .podium-pts span { font-size: 13px; color: var(--purple-neon); font-weight: 800; }
+    .podium-meta { display: flex; justify-content: center; gap: 14px; font-size: 12px; color: var(--text-muted); }
+
+    .controls { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+    .search-wrap { position: relative; flex: 1; min-width: 240px; }
+
+    .search-box {
+      width: 100%;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      color: #ffffff;
+      padding: 13px 18px;
+      border-radius: 14px;
+      font-size: 14px;
+      outline: none;
+      backdrop-filter: blur(10px);
+    }
+
+    .search-box:focus { border-color: var(--purple-neon); box-shadow: 0 0 0 4px rgba(139, 44, 245, 0.22); }
+    .btn-group { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    .btn {
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 12px 17px;
+      border-radius: 14px;
+      border: none;
+      cursor: pointer;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #9333ea, #6d28d9);
+      color: #ffffff;
+      box-shadow: 0 8px 26px -6px rgba(139, 44, 245, 0.7);
+    }
+
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 12px 32px -4px rgba(168, 85, 247, 0.85); }
+
+    .btn-ghost {
+      background: var(--bg-card);
+      color: #e9d5ff;
+      border: 1px solid var(--border-subtle);
+      backdrop-filter: blur(10px);
+    }
+
+    .btn-ghost:hover { border-color: var(--purple-neon); background: var(--bg-card-hover); transform: translateY(-2px); }
+    .btn-ghost.active-demo { border-color: #c084fc; background: rgba(139, 44, 245, 0.22); box-shadow: 0 0 22px rgba(139, 44, 245, 0.35); }
+
+    .table-wrap {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      overflow: hidden;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.88);
+    }
+
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 650px; }
+
+    thead th {
+      background: rgba(24, 20, 40, 0.96);
+      color: #a78bfa;
+      font-family: 'Montserrat', sans-serif;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      padding: 17px 20px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    tbody tr.player-row {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.045);
+      transition: background 0.2s ease;
+      opacity: 0;
+      transform: translateX(-14px);
+      animation: rowSlideIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes rowSlideIn { to { opacity: 1; transform: translateX(0); } }
+    tbody tr.player-row:hover { background: linear-gradient(90deg, rgba(139, 44, 245, 0.14), rgba(139, 44, 245, 0.04)); }
+    tbody tr:last-child { border-bottom: none; }
+    td { padding: 15px 20px; font-size: 14px; }
+
+    .rank-cell { font-family: 'Montserrat', sans-serif; font-weight: 900; width: 78px; color: var(--text-muted); }
+    .rank-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; height: 28px; padding: 0 8px; border-radius: 8px; background: rgba(255, 255, 255, 0.04); }
+    .rank-1 .rank-pill { background: rgba(251, 191, 36, 0.18); color: var(--gold); border: 1px solid rgba(251, 191, 36, 0.45); }
+    .rank-2 .rank-pill { background: rgba(226, 232, 240, 0.15); color: var(--silver); border: 1px solid rgba(226, 232, 240, 0.35); }
+    .rank-3 .rank-pill { background: rgba(251, 146, 60, 0.16); color: var(--bronze); border: 1px solid rgba(251, 146, 60, 0.35); }
+
+    .player-cell { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 12px; }
+
+    .player-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(147, 51, 234, 0.4), rgba(59, 7, 100, 0.7));
+      border: 1px solid rgba(192, 132, 252, 0.4);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 900;
+      font-size: 12px;
+      color: #f3e8ff;
+      flex-shrink: 0;
+    }
+
+    .pts-cell { font-family: 'Montserrat', sans-serif; font-weight: 900; font-size: 16px; color: #d8b4fe; }
+    .win-badge { display: inline-flex; align-items: center; gap: 4px; background: rgba(251, 191, 36, 0.14); color: var(--gold); border: 1px solid rgba(251, 191, 36, 0.35); font-weight: 800; font-size: 12px; padding: 3px 10px; border-radius: 999px; }
+    .avg-badge { color: var(--text-muted); font-size: 13px; font-weight: 600; }
+
+    .empty-state { text-align: center; padding: 60px 24px; }
+    .empty-icon {
+      width: 60px; height: 60px; margin: 0 auto 18px; border-radius: 16px;
+      background: linear-gradient(135deg, rgba(147, 51, 234, 0.25), rgba(88, 28, 135, 0.2));
+      border: 1px solid rgba(192, 132, 252, 0.4);
+      display: flex; align-items: center; justify-content: center; font-size: 26px;
+      animation: crownFloat 3s ease-in-out infinite;
+    }
+    .empty-state h3 { font-family: 'Montserrat', sans-serif; font-weight: 900; font-size: 20px; margin-bottom: 8px; }
+    .empty-state p { color: var(--text-muted); font-size: 14px; max-width: 460px; margin: 0 auto 22px; line-height: 1.55; }
+
+    .footer { text-align: center; margin-top: 40px; color: #6b7280; font-size: 12px; }
+    .footer span { color: #c084fc; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="bg-scene">
+    <div class="bg-grid"></div>
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+  <div class="particles" id="particlesContainer"></div>
+
+  <div class="gate-overlay" id="gateOverlay">
+    <div class="gate-card">
+      <div class="logo-swoosh" style="justify-content:center; margin: 0 auto;">
+        <div class="logo-mark"><span class="vel">VEL</span><span class="ox">OX</span></div>
+      </div>
+      <div class="gate-title">VELOX CUP</div>
+      <p class="gate-sub">
+        Zaloguj się, aby uzyskać dostęp do panelu dodawania wyników, albo kliknij Pomiń, aby przejść do tabeli.
+      </p>
+
+      <div class="gate-actions">
+        <button class="btn btn-primary" onclick="openGateLoginForm()">Zaloguj się</button>
+        <button class="btn btn-ghost" onclick="skipGateToLeaderboard()">Pomiń</button>
+      </div>
+
+      <div class="gate-form" id="gateLoginForm">
+        <div class="field">
+          <label>Login</label>
+          <input type="text" id="gateLogin" placeholder="Wpisz login" autocomplete="username" />
+        </div>
+        <div class="field">
+          <label>Hasło</label>
+          <input type="password" id="gatePassword" placeholder="Wpisz hasło" autocomplete="current-password" />
+        </div>
+        <button class="btn btn-primary" style="width:100%;" onclick="submitGateLogin()">Zaloguj</button>
+        <div class="feedback-msg" id="gateFeedback"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrapper">
+    <header class="topbar reveal">
+      <div class="logo-wrap">
+        <div class="logo-swoosh">
+          <div class="logo-mark"><span class="vel">VEL</span><span class="ox">OX</span></div>
+        </div>
+        <span class="cup-badge">VELOX CUP</span>
+      </div>
+      <div class="nav-right">
+        <button class="btn btn-primary" id="adminBarBtn" style="display: none; padding: 9px 15px; font-size: 11px;" onclick="toggleDrawer('adminDrawer')">
+          Panel Organizatora
+        </button>
+        <button class="btn btn-ghost" id="logoutBarBtn" style="display: none; padding: 9px 14px; font-size: 11px;" onclick="logoutAdmin()">
+          Wyloguj
+        </button>
+        <div class="live-pill">
+          <span class="live-dot"></span>
+          <span id="statusText">Połączono z bazą turniejową</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="hero reveal delay-1">
+      <div class="hero-eyebrow">Official Competitive Standings</div>
+      <h1>VELOX CUP <span>LEADERBOARD</span></h1>
+      <p>Oficjalna klasyfikacja generalna turnieju VELOX CUP. Punkty za eliminacje, każdy próg placementu od #25 do #2 oraz bonus za Victory Royale na żywo.</p>
+    </section>
+
+    <div class="scoring-header reveal delay-2">
+      <div class="section-tag">System Punktacji Turniejowej</div>
+      <button class="btn btn-ghost" style="padding: 8px 14px; font-size: 11px;" onclick="toggleDrawer('rulesDrawer')">
+        Szczegóły progów i kalkulator ▼
+      </button>
+    </div>
+
+    <section class="scoring-grid reveal delay-2">
+      <div class="score-card highlight-win">
+        <div>
+          <div class="score-label">Victory Royale (#1)</div>
+          <div class="score-title">Bonus za Wygraną</div>
+          <div class="score-sub">+ wszystkie progi niżej</div>
+        </div>
+        <div class="score-val">+9 PKT</div>
+      </div>
+
+      <div class="score-card">
+        <div>
+          <div class="score-label">Miejsca #5 – #2</div>
+          <div class="score-title">Za każde miejsce (#5..#2)</div>
+          <div class="score-sub">Każde 1 miejsce w #5..#2</div>
+        </div>
+        <div class="score-val">+4 PKT</div>
+      </div>
+
+      <div class="score-card">
+        <div>
+          <div class="score-label">Miejsca #25 – #6</div>
+          <div class="score-title">Za każde miejsce (#25..#6)</div>
+          <div class="score-sub">Każde 1 miejsce w #25..#6</div>
+        </div>
+        <div class="score-val">+2 PKT</div>
+      </div>
+
+      <div class="score-card">
+        <div>
+          <div class="score-label">Eliminacje</div>
+          <div class="score-title">Każdy Kill</div>
+          <div class="score-sub">Aktywnych graczy: <span id="playersCount" style="color:#fff;font-weight:700;">0</span></div>
+        </div>
+        <div class="score-val">+1 PKT</div>
+      </div>
+    </section>
+
+    <div class="drawer" id="adminDrawer">
+      <div class="section-tag" style="margin-bottom: 14px;">Panel Organizatora — Zaliczanie wyników</div>
+      <div class="admin-grid">
+        <div class="box-panel">
+          <h4>Szybkie wklejanie wyników / FN-Tools</h4>
+          <div class="field">
+            <label>ID meczu</label>
+            <input type="text" id="fnMatchId" value="velox-match-1" />
+          </div>
+          <div class="field">
+            <label>Wgraj plik JSON/CSV lub wklej dane (Nick, Miejsce, Kille)</label>
+            <input type="file" id="fnFileInput" accept=".json,.csv,.txt,application/json,text/plain" onchange="handleFnFile(event)" />
+          </div>
+          <div class="field">
+            <textarea id="fnRawInput" placeholder="Wklej JSON / CSV z FN-Tools albo linie:&#10;VELOX MRXavas_, 1, 8&#10;QUAX Kapi, 2, 5"></textarea>
+          </div>
+          <button class="btn btn-primary" style="width:100%;" onclick="importFromFnTools()">
+            Przelicz i wyślij do tabeli
+          </button>
+          <div class="feedback-msg" id="fnFeedback"></div>
+        </div>
+
+        <div class="box-panel">
+          <h4>Dodaj pojedynczego gracza</h4>
+          <div class="field">
+            <label>ID meczu</label>
+            <input type="text" id="singleMatchId" value="velox-match-1" />
+          </div>
+          <div class="field">
+            <label>Nick gracza</label>
+            <input type="text" id="singleNick" placeholder="np. VELOX MRXavas_" />
+          </div>
+          <div class="form-row-2">
+            <div class="field" style="margin-bottom:0;">
+              <label>Miejsce (#1 – #100)</label>
+              <input type="number" id="singlePlace" min="1" max="100" value="1" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>Kille</label>
+              <input type="number" id="singleKills" min="0" max="99" value="5" />
+            </div>
+          </div>
+          <button class="btn btn-primary" style="width:100%; margin-top: 8px;" onclick="submitSingleEntry()">
+            Zapisz wynik
+          </button>
+          <div class="feedback-msg" id="singleFeedback"></div>
+        </div>
+      </div>
+
+      <div class="imported-panel">
+        <div class="imported-header">
+          <h4>Wstawione mecze / paczki</h4>
+          <button class="btn btn-danger" onclick="clearAllLeaderboardEntries()">Wyczyść całą bazę</button>
+        </div>
+        <div class="imported-list" id="importedBatchesList">
+          <div class="imported-sub">Ładowanie listy wstawionych wyników...</div>
+        </div>
+        <div class="feedback-msg" id="manageFeedback"></div>
+      </div>
+    </div>
+
+    <div class="drawer" id="rulesDrawer">
+      <div class="rules-grid">
+        <div>
+          <div class="section-tag" style="margin-bottom: 12px;">Progi placementu i bonusy</div>
+          <div class="tier-list">
+            <div class="tier-row"><span>🏆 <strong>#1 Victory Royale</strong></span><strong>+9 PKT (bonus za win)</strong></div>
+            <div class="tier-row"><span>🔥 <strong>Każde miejsce #5 – #2</strong></span><strong>+4 PKT za każde miejsce</strong></div>
+            <div class="tier-row"><span>⚡ <strong>Każde miejsce #25 – #6</strong></span><strong>+2 PKT za każde miejsce</strong></div>
+            <div class="tier-row"><span>🎯 <strong>Każda eliminacja (Kill)</strong></span><strong>+1 PKT</strong></div>
+          </div>
+        </div>
+        <div class="box-panel">
+          <h4>Kalkulator punktów za mecz</h4>
+          <div class="form-row-2">
+            <div class="field" style="margin-bottom:0;">
+              <label>Zajęte miejsce (#1 - #100)</label>
+              <input type="number" id="simPlace" min="1" max="100" value="1" oninput="updateSimulator()" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>Liczba eliminacji (Kille)</label>
+              <input type="number" id="simKills" min="0" max="99" value="6" oninput="updateSimulator()" />
+            </div>
+          </div>
+          <div class="sim-result" id="simResult">Wynik meczu: 71 PKT</div>
+        </div>
+      </div>
+    </div>
+
+    <section class="podium-grid" id="podiumSection" style="display: none;"></section>
+
+    <div class="controls reveal delay-3">
+      <div class="search-wrap">
+        <input
+          type="text"
+          id="searchInput"
+          class="search-box"
+          placeholder="Szukaj zawodnika po nicku w tabeli VELOX CUP..."
+          oninput="renderLeaderboard()"
+        />
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-ghost" id="demoToggleBtn" onclick="togglePreviewMode()">Podgląd tabeli (18 graczy Demo)</button>
+        <button class="btn btn-primary" onclick="loadLeaderboard()">Odśwież wyniki</button>
+      </div>
+    </div>
+
+    <div class="table-wrap reveal delay-4">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Pozycja</th>
+              <th>Zawodnik</th>
+              <th>Suma Punktów</th>
+              <th>Eliminacje</th>
+              <th>Winy</th>
+              <th>Mecze</th>
+              <th>Śr. PKT / Mecz</th>
+            </tr>
+          </thead>
+          <tbody id="tbody">
+            <tr>
+              <td colspan="7">
+                <div class="empty-state">
+                  <h3>Ładowanie tabeli VELOX CUP...</h3>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <footer class="footer">
+      Powered by <span>VELOX ESPORTS</span> • Oficjalny system rankingowy VELOX CUP
+    </footer>
+  </div>
+
+  <script type="module">
+    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+    const SUPABASE_URL = 'https://niffodtcbgzkiaaigivk.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_WsKsv8EME5qwzdR1n4fzhg_hx7awjtO';
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const ADMIN_USER = 'admin123';
+    const ADMIN_PASS = '654321';
+
+    let livePlayers = [];
+    let rawEntries = [];
+    let previewMode = false;
+    let isAdminLoggedIn = false;
+
+    const DEMO_PLAYERS = [
+      { nickname: 'VELOX MRXavas_', points: 142, kills: 31, wins: 3, matches: 6 },
+      { nickname: 'QUAX Kapi', points: 128, kills: 26, wins: 2, matches: 6 },
+      { nickname: 'VEXO Szczupak', points: 117, kills: 23, wins: 1, matches: 6 },
+      { nickname: 'VEXO Gazek77', points: 104, kills: 19, wins: 0, matches: 6 },
+      { nickname: 'VELOX Vortex', points: 96, kills: 21, wins: 0, matches: 6 },
+      { nickname: 'VEXO Arta', points: 89, kills: 16, wins: 0, matches: 6 },
+      { nickname: 'AR7 Kryspin', points: 82, kills: 15, wins: 0, matches: 6 },
+      { nickname: 'VEXO Antrax', points: 76, kills: 14, wins: 0, matches: 6 },
+      { nickname: 'Lazmit SitekFn', points: 71, kills: 13, wins: 0, matches: 6 },
+      { nickname: 'QUAX Blazee', points: 65, kills: 12, wins: 0, matches: 6 },
+      { nickname: 'VELOX Shadow', points: 59, kills: 11, wins: 0, matches: 6 },
+      { nickname: 'VEXO doxxy 10', points: 54, kills: 9, wins: 0, matches: 5 },
+      { nickname: 'Lazmit MEQQU', points: 48, kills: 10, wins: 0, matches: 6 },
+      { nickname: 'KsaBaX', points: 43, kills: 8, wins: 0, matches: 5 },
+      { nickname: 'patrzalek_', points: 37, kills: 7, wins: 0, matches: 6 },
+      { nickname: 'Lucznioreq', points: 31, kills: 6, wins: 0, matches: 5 },
+      { nickname: 'NexonFN', points: 24, kills: 5, wins: 0, matches: 4 },
+      { nickname: 'ZetrixEU', points: 18, kills: 3, wins: 0, matches: 4 }
+    ];
+
+    function openGateLoginForm() {
+      document.getElementById('gateLoginForm').classList.add('open');
+      document.getElementById('gateLogin').focus();
+    }
+
+    function skipGateToLeaderboard() {
+      isAdminLoggedIn = false;
+      document.getElementById('gateOverlay').classList.add('hidden');
+      document.getElementById('adminBarBtn').style.display = 'none';
+      document.getElementById('logoutBarBtn').style.display = 'none';
+      document.getElementById('adminDrawer').classList.remove('open');
+    }
+
+    function submitGateLogin() {
+      const feedback = document.getElementById('gateFeedback');
+      const login = (document.getElementById('gateLogin').value || '').trim();
+      const password = (document.getElementById('gatePassword').value || '').trim();
+
+      if (login === ADMIN_USER && password === ADMIN_PASS) {
+        isAdminLoggedIn = true;
+        feedback.textContent = '';
+        document.getElementById('gateLogin').value = '';
+        document.getElementById('gatePassword').value = '';
+        document.getElementById('gateOverlay').classList.add('hidden');
+        document.getElementById('adminBarBtn').style.display = 'inline-block';
+        document.getElementById('logoutBarBtn').style.display = 'inline-block';
+        document.getElementById('adminDrawer').classList.add('open');
+        renderImportedBatches();
+      } else {
+        feedback.className = 'feedback-msg feedback-err';
+        feedback.textContent = 'Nieprawidłowy login lub hasło.';
+      }
+    }
+
+    function logoutAdmin() {
+      isAdminLoggedIn = false;
+      document.getElementById('adminBarBtn').style.display = 'none';
+      document.getElementById('logoutBarBtn').style.display = 'none';
+      document.getElementById('adminDrawer').classList.remove('open');
+      document.getElementById('gateLoginForm').classList.remove('open');
+      document.getElementById('gateOverlay').classList.remove('hidden');
+    }
+
+    function calculateMatchPoints(placement, kills) {
+      const p = Math.max(1, Math.min(100, Number(placement) || 100));
+      const k = Math.max(0, Number(kills) || 0);
+
+      let placementPts = 0;
+      for (let threshold = 25; threshold >= 6; threshold--) {
+        if (p <= threshold) placementPts += 2;
+      }
+      for (let threshold = 5; threshold >= 2; threshold--) {
+        if (p <= threshold) placementPts += 4;
+      }
+      const winBonus = p === 1 ? 9 : 0;
+      const total = placementPts + winBonus + k;
+
+      return {
+        placement: p,
+        kills: k,
+        wins: p === 1 ? 1 : 0,
+        points: total,
+        placementAndWin: placementPts + winBonus
+      };
+    }
+
+    function spawnParticles() {
+      const container = document.getElementById('particlesContainer');
+      for (let i = 0; i < 24; i++) {
+        const p = document.createElement('span');
+        p.className = 'particle';
+        p.style.left = `${Math.random() * 100}%`;
+        p.style.animationDuration = `${8 + Math.random() * 12}s`;
+        p.style.animationDelay = `${Math.random() * 10}s`;
+        const size = 2 + Math.random() * 3;
+        p.style.width = `${size}px`;
+        p.style.height = `${size}px`;
+        container.appendChild(p);
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function toggleDrawer(targetId) {
+      if (targetId === 'adminDrawer' && !isAdminLoggedIn) return;
+      for (const id of ['adminDrawer', 'rulesDrawer']) {
+        const el = document.getElementById(id);
+        if (id === targetId) el.classList.toggle('open');
+        else el.classList.remove('open');
+      }
+      if (targetId === 'adminDrawer') renderImportedBatches();
+    }
+
+    function updateSimulator() {
+      const calc = calculateMatchPoints(
+        document.getElementById('simPlace').value,
+        document.getElementById('simKills').value
+      );
+      document.getElementById('simResult').textContent =
+        `Wynik meczu: ${calc.points} PKT (${calc.placementAndWin} placement/win + ${calc.kills} kille)`;
+    }
+
+    function handleFnFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = String(reader.result || '');
+        document.getElementById('fnRawInput').value = text;
+        importFromFnTools();
+      };
+      reader.readAsText(file);
+    }
+
+    function extractJsonSubstring(raw) {
+      const firstArr = raw.indexOf('[');
+      const firstObj = raw.indexOf('{');
+      let start = -1;
+      if (firstArr !== -1 && firstObj !== -1) start = Math.min(firstArr, firstObj);
+      else start = Math.max(firstArr, firstObj);
+
+      if (start === -1) return null;
+
+      const lastArr = raw.lastIndexOf(']');
+      const lastObj = raw.lastIndexOf('}');
+      const end = Math.max(lastArr, lastObj);
+      if (end <= start) return null;
+
+      return raw.slice(start, end + 1);
+    }
+
+    function extractRowsFromFnData(raw, matchId) {
+      const trimmed = raw.trim();
+      const rows = [];
+      const jsonCandidate = extractJsonSubstring(trimmed);
+
+      if (jsonCandidate && (jsonCandidate.startsWith('[') || jsonCandidate.startsWith('{'))) {
+        const parsed = JSON.parse(jsonCandidate);
+        const list = Array.isArray(parsed)
+          ? parsed
+          : (parsed.players || parsed.entries || parsed.leaderboard || parsed.results || parsed.data || []);
+
+        for (const item of list) {
+          if (!item || typeof item !== 'object') continue;
+
+          if (item.matchs && typeof item.matchs === 'object') {
+            const matchEntries = Object.values(item.matchs);
+            const fallbackMembers = Array.isArray(item.partyMemberList) && item.partyMemberList.length
+              ? item.partyMemberList
+              : [];
+
+            for (const m of matchEntries) {
+              if (!m || typeof m !== 'object') continue;
+              const mId = String(matchId || m.matchId || 'velox-match').trim();
+              const rawPlace = m.partyPlacement ?? item.partyPlacementList?.[0] ?? item.partyPlacement ?? item.overallSummary?.avgPlacement ?? 100;
+              const placement = Number(rawPlace);
+              const rawKills = m.partyKills ?? m.partyKillsNoLimit ?? item.partyKills ?? item.partyKillsNoLimit ?? 0;
+              const kills = Number(rawKills);
+              const mMembers = Array.isArray(m.partyMemberList) && m.partyMemberList.length
+                ? m.partyMemberList
+                : fallbackMembers;
+
+              for (const nick of mMembers) {
+                const cleanNick = String(nick || '').trim();
+                if (cleanNick && !Number.isNaN(placement)) {
+                  const calc = calculateMatchPoints(placement, Number.isNaN(kills) ? 0 : kills);
+                  rows.push({
+                    match_id: mId,
+                    nickname: cleanNick,
+                    placement: calc.placement,
+                    kills: calc.kills,
+                    wins: calc.wins,
+                    points: calc.points
+                  });
+                }
+              }
+            }
+            continue;
+          }
+
+          const nickname = item.nickname || item.playerName || item.name || item.displayName || item.PlayerName || item.partyMemberList?.[0] || '';
+          const placement = Number(item.placement ?? item.place ?? item.rank ?? item.position ?? item.Placement ?? item.partyPlacementList?.[0] ?? 100);
+          const kills = Number(item.kills ?? item.eliminations ?? item.elims ?? item.Kills ?? item.partyKills ?? 0);
+
+          if (nickname && !Number.isNaN(placement)) {
+            const calc = calculateMatchPoints(placement, Number.isNaN(kills) ? 0 : kills);
+            rows.push({
+              match_id: matchId,
+              nickname: String(nickname).trim(),
+              placement: calc.placement,
+              kills: calc.kills,
+              wins: calc.wins,
+              points: calc.points
+            });
+          }
+        }
+        return rows;
+      }
+
+      const lines = trimmed.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      for (const line of lines) {
+        const lower = line.toLowerCase();
+        if (lower.includes('nickname') && (lower.includes('placement') || lower.includes('kills'))) continue;
+        const parts = line.split(/[,;|\t]+/).map(p => p.trim());
+        if (parts.length < 2) continue;
+
+        const nickname = parts[0];
+        const placement = parseInt(parts[1], 10);
+        const kills = parseInt(parts[2] || '0', 10);
+
+        if (nickname && !Number.isNaN(placement)) {
+          const calc = calculateMatchPoints(placement, Number.isNaN(kills) ? 0 : kills);
+          rows.push({
+            match_id: matchId,
+            nickname,
+            placement: calc.placement,
+            kills: calc.kills,
+            wins: calc.wins,
+            points: calc.points
+          });
+        }
+      }
+      return rows;
+    }
+
+    async function importFromFnTools() {
+      const feedback = document.getElementById('fnFeedback');
+      const matchId = (document.getElementById('fnMatchId').value || 'velox-match').trim();
+      const raw = (document.getElementById('fnRawInput').value || '').trim();
+
+      if (!raw) {
+        feedback.className = 'feedback-msg feedback-err';
+        feedback.textContent = 'Wklej dane albo wybierz plik.';
+        return;
+      }
+
+      try {
+        const rows = extractRowsFromFnData(raw, matchId);
+        if (!rows.length) {
+          feedback.className = 'feedback-msg feedback-err';
+          feedback.textContent = 'Nie rozpoznano żadnych rekordów graczy.';
+          return;
+        }
+
+        const uniqueMatchIds = [...new Set(rows.map(r => r.match_id))];
+        for (const id of uniqueMatchIds) {
+          await supabase.from('leaderboard_entries').delete().eq('match_id', id);
+        }
+
+        const { error } = await supabase.from('leaderboard_entries').insert(rows);
+        if (error) {
+          feedback.className = 'feedback-msg feedback-err';
+          feedback.textContent = `Błąd zapisu: ${error.message}`;
+          return;
+        }
+
+        feedback.className = 'feedback-msg feedback-ok';
+        feedback.textContent = `Zaimportowano ${rows.length} graczy do meczu "${matchId}"!`;
+        document.getElementById('fnRawInput').value = '';
+        if (previewMode) togglePreviewMode();
+        await loadLeaderboard();
+      } catch (err) {
+        feedback.className = 'feedback-msg feedback-err';
+        feedback.textContent = `Błąd danych: ${err.message}`;
+      }
+    }
+
+    async function submitSingleEntry() {
+      const feedback = document.getElementById('singleFeedback');
+      const matchId = (document.getElementById('singleMatchId').value || 'velox-match').trim();
+      const nickname = (document.getElementById('singleNick').value || '').trim();
+      const place = parseInt(document.getElementById('singlePlace').value, 10);
+      const kills = parseInt(document.getElementById('singleKills').value, 10);
+
+      if (!nickname) {
+        feedback.className = 'feedback-msg feedback-err';
+        feedback.textContent = 'Wpisz nick gracza.';
+        return;
+      }
+
+      const calc = calculateMatchPoints(place, kills);
+      const { error } = await supabase.from('leaderboard_entries').insert([{
+        match_id: matchId,
+        nickname,
+        placement: calc.placement,
+        kills: calc.kills,
+        wins: calc.wins,
+        points: calc.points
+      }]);
+
+      if (error) {
+        feedback.className = 'feedback-msg feedback-err';
+        feedback.textContent = `Błąd zapisu: ${error.message}`;
+        return;
+      }
+
+      feedback.className = 'feedback-msg feedback-ok';
+      feedback.textContent = `Zapisano: ${nickname} (#${calc.placement}, ${calc.kills} kill) → +${calc.points} PKT`;
+      document.getElementById('singleNick').value = '';
+      if (previewMode) togglePreviewMode();
+      await loadLeaderboard();
+    }
+
+    function renderImportedBatches() {
+      const listEl = document.getElementById('importedBatchesList');
+      if (!listEl) return;
+
+      if (!rawEntries.length) {
+        listEl.innerHTML = '<div class="imported-sub">Brak wstawionych wyników w bazie.</div>';
+        return;
+      }
+
+      const batches = new Map();
+      for (const row of rawEntries) {
+        const key = row.match_id || 'bez-id';
+        const current = batches.get(key) || {
+          matchId: key,
+          entriesCount: 0,
+          totalPoints: 0,
+          totalKills: 0
+        };
+        current.entriesCount += 1;
+        current.totalPoints += row.points || 0;
+        current.totalKills += row.kills || 0;
+        batches.set(key, current);
+      }
+
+      listEl.innerHTML = Array.from(batches.values()).map(b => `
+        <div class="imported-item">
+          <div class="imported-meta">
+            <span class="imported-name">ID / Paczka: ${escapeHtml(b.matchId)}</span>
+            <span class="imported-sub">Rekordy: <strong>${b.entriesCount}</strong> • Suma PKT: <strong>${b.totalPoints}</strong> • Kille: <strong>${b.totalKills}</strong></span>
+          </div>
+          <button class="btn btn-danger" onclick="deleteBatchByMatchId('${escapeHtml(b.matchId).replace(/'/g, "\\'")}')">
+            Usuń
+          </button>
+        </div>
+      `).join('');
+    }
+
+    async function deleteBatchByMatchId(matchId) {
+      const feedback = document.getElementById('manageFeedback');
+
+      const { error } = await supabase
+        .from('leaderboard_entries')
+        .delete()
+        .eq('match_id', matchId);
+
+      if (error) {
+        feedback.className = 'feedback-msg feedback-err';
+        feedback.textContent = `Błąd usuwania: ${error.message}`;
+        return;
+      }
+
+      feedback.className = 'feedback-msg feedback-ok';
+      feedback.textContent = `Usunięto wstawione wyniki dla "${matchId}".`;
+      await loadLeaderboard();
+    }
+
+    async function clearAllLeaderboardEntries() {
+      const feedback = document.getElementById('manageFeedback');
+
+      const { error } = await supabase
+        .from('leaderboard_entries')
+        .delete()
+        .not('id', 'is', null);
+
+      if (error) {
+        feedback.className = 'feedback-msg feedback-err';
+        feedback.textContent = `Błąd czyszczenia: ${error.message}`;
+        return;
+      }
+
+      feedback.className = 'feedback-msg feedback-ok';
+      feedback.textContent = 'Wyczyszczono wszystkie wstawione wyniki.';
+      await loadLeaderboard();
+    }
+
+    function renderPodium(sorted) {
+      const podium = document.getElementById('podiumSection');
+      if (sorted.length < 3) {
+        podium.style.display = 'none';
+        return;
+      }
+
+      const [first, second, third] = sorted;
+      podium.style.display = 'grid';
+      podium.innerHTML = `
+        <div class="podium-card second">
+          <div class="podium-rank">#2 • Silver</div>
+          <div class="podium-nick">${escapeHtml(second.nickname)}</div>
+          <div class="podium-pts">${second.points} <span>PKT</span></div>
+          <div class="podium-meta">
+            <span>Kille: <strong>${second.kills}</strong></span>
+            <span>Winy: <strong>${second.wins}</strong></span>
+            <span>Mecze: <strong>${second.matches}</strong></span>
+          </div>
+        </div>
+        <div class="podium-card first">
+          <div class="podium-crown">👑</div><br/>
+          <div class="podium-rank">#1 • VELOX Champion</div>
+          <div class="podium-nick">${escapeHtml(first.nickname)}</div>
+          <div class="podium-pts">${first.points} <span>PKT</span></div>
+          <div class="podium-meta">
+            <span>Kille: <strong>${first.kills}</strong></span>
+            <span>Winy: <strong>${first.wins}</strong></span>
+            <span>Mecze: <strong>${first.matches}</strong></span>
+          </div>
+        </div>
+        <div class="podium-card third">
+          <div class="podium-rank">#3 • Bronze</div>
+          <div class="podium-nick">${escapeHtml(third.nickname)}</div>
+          <div class="podium-pts">${third.points} <span>PKT</span></div>
+          <div class="podium-meta">
+            <span>Kille: <strong>${third.kills}</strong></span>
+            <span>Winy: <strong>${third.wins}</strong></span>
+            <span>Mecze: <strong>${third.matches}</strong></span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderLeaderboard() {
+      const tbody = document.getElementById('tbody');
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      const source = previewMode ? DEMO_PLAYERS : livePlayers;
+
+      document.getElementById('playersCount').textContent = source.length;
+      renderPodium(source);
+
+      const filtered = query
+        ? source.filter(p => p.nickname.toLowerCase().includes(query))
+        : source;
+
+      if (!filtered.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7">
+              <div class="empty-state">
+                <div class="empty-icon">🏆</div>
+                <h3>${query ? 'Nie znaleziono takiego zawodnika' : 'Oczekiwanie na pierwsze wyniki VELOX CUP'}</h3>
+                <p>${query
+                  ? 'Sprawdź pisownię nicku lub wyczyść wyszukiwarkę.'
+                  : 'Tabela jest gotowa i połączona z bazą. Gdy organizator doda pierwsze wyniki, pojawią się tutaj na żywo.'
+                }</p>
+                ${!query ? '<button class="btn btn-ghost" onclick="togglePreviewMode()">Włącz podgląd tabeli (18 graczy)</button>' : ''}
+              </div>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map((p, idx) => {
+        const realRank = source.findIndex(item => item.nickname === p.nickname) + 1;
+        const rankClass = realRank === 1 ? 'rank-1' : realRank === 2 ? 'rank-2' : realRank === 3 ? 'rank-3' : '';
+        const initials = escapeHtml(p.nickname.replace(/[^a-zA-Z0-9]/g, '').slice(0, 2).toUpperCase() || 'VX');
+        const avg = p.matches > 0 ? (p.points / p.matches).toFixed(1) : '0.0';
+        const animDelay = Math.min(idx * 0.035, 0.65);
+
+        return `
+          <tr class="player-row" style="animation-delay: ${animDelay}s">
+            <td class="rank-cell ${rankClass}"><span class="rank-pill">#${realRank}</span></td>
+            <td>
+              <div class="player-cell">
+                <span class="player-avatar">${initials}</span>
+                <span>${escapeHtml(p.nickname)}</span>
+              </div>
+            </td>
+            <td class="pts-cell">${p.points} pkt</td>
+            <td>${p.kills}</td>
+            <td>${p.wins > 0 ? `<span class="win-badge">👑 ${p.wins}</span>` : '<span style="color:#6b7280;">0</span>'}</td>
+            <td>${p.matches}</td>
+            <td><span class="avg-badge">${avg} pkt</span></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function loadLeaderboard() {
+      const statusText = document.getElementById('statusText');
+      statusText.textContent = 'Synchronizacja...';
+
+      const { data, error } = await supabase
+        .from('leaderboard_entries')
+        .select('*');
+
+      if (error) {
+        statusText.textContent = 'Błąd połączenia';
+        return;
+      }
+
+      rawEntries = data || [];
+
+      const totals = new Map();
+      for (const row of rawEntries) {
+        const current = totals.get(row.nickname) || {
+          nickname: row.nickname,
+          points: 0,
+          kills: 0,
+          wins: 0,
+          matches: 0
+        };
+        current.points += row.points || 0;
+        current.kills += row.kills || 0;
+        current.wins += row.wins || 0;
+        current.matches += 1;
+        totals.set(row.nickname, current);
+      }
+
+      livePlayers = Array.from(totals.values()).sort(
+        (a, b) => b.points - a.points || b.kills - a.kills
+      );
+
+      statusText.textContent = previewMode
+        ? 'Tryb podglądu (18 graczy Demo)'
+        : 'Połączono na żywo • VELOX CUP';
+
+      renderLeaderboard();
+      renderImportedBatches();
+    }
+
+    function togglePreviewMode() {
+      previewMode = !previewMode;
+      const btn = document.getElementById('demoToggleBtn');
+      btn.textContent = previewMode ? 'Wróć do prawdziwej bazy' : 'Podgląd tabeli (18 graczy Demo)';
+      btn.classList.toggle('active-demo', previewMode);
+      document.getElementById('statusText').textContent = previewMode
+        ? 'Tryb podglądu (18 graczy Demo)'
+        : 'Połączono na żywo • VELOX CUP';
+      renderLeaderboard();
+    }
+
+    window.loadLeaderboard = loadLeaderboard;
+    window.renderLeaderboard = renderLeaderboard;
+    window.togglePreviewMode = togglePreviewMode;
+    window.toggleDrawer = toggleDrawer;
+    window.updateSimulator = updateSimulator;
+    window.submitSingleEntry = submitSingleEntry;
+    window.handleFnFile = handleFnFile;
+    window.importFromFnTools = importFromFnTools;
+    window.deleteBatchByMatchId = deleteBatchByMatchId;
+    window.clearAllLeaderboardEntries = clearAllLeaderboardEntries;
+    window.openGateLoginForm = openGateLoginForm;
+    window.skipGateToLeaderboard = skipGateToLeaderboard;
+    window.submitGateLogin = submitGateLogin;
+    window.logoutAdmin = logoutAdmin;
+
+    spawnParticles();
+    updateSimulator();
+    loadLeaderboard();
+
+    setInterval(() => {
+      if (!previewMode) loadLeaderboard();
+    }, 15000);
+  </script>
+</body>
+</html>
