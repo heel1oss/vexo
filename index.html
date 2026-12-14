@@ -1195,6 +1195,9 @@
         <button class="btn btn-primary" id="adminBarBtn" style="display: none; padding: 9px 15px; font-size: 11px;" onclick="toggleDrawer('adminDrawer')">
           Panel Admina
         </button>
+        <button class="btn btn-danger" id="resetAllBarBtn" style="display: none; padding: 9px 14px; font-size: 11px;" onclick="resetAllTournamentData()">
+          Resetuj wszystkie dane
+        </button>
         <button class="btn btn-ghost" id="logoutBarBtn" style="display: none; padding: 9px 14px; font-size: 11px;" onclick="logoutAdmin()">
           Wyloguj
         </button>
@@ -1871,6 +1874,58 @@
       }, 15000);
     }
 
+    async function resetAllTournamentData() {
+      const confirmed = confirm(
+        'Na pewno zresetować WSZYSTKIE dane (turnieje, zapisy graczy oraz wyniki w tabeli) lokalnie i w bazie Supabase?'
+      );
+      if (!confirmed) return;
+
+      const statusText = document.getElementById('statusText');
+      if (statusText) statusText.textContent = 'Resetowanie danych...';
+
+      tournaments = structuredClone(DEFAULT_TOURNAMENTS);
+      signupsMap = {};
+      localEntriesMap = {};
+      livePlayers = [];
+      rawEntries = [];
+      playerGamesMap.clear();
+      activeTournamentId = null;
+      cachedClientIp = null;
+
+      try {
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith('velox_')) {
+            localStorage.removeItem(k);
+          }
+        }
+      } catch {}
+
+      savePersistentState();
+
+      try {
+        await supabase.from('tournament_registrations').delete().not('id', 'is', null);
+        await supabase.from('leaderboard_entries').delete().not('id', 'is', null);
+        await supabase.from('tournaments').delete().not('id', 'is', null);
+      } catch {}
+
+      backToLobby();
+      initNewTournamentBuilders();
+      populateTournamentEditorSelect();
+      renderLobby();
+      renderAdminSignupsManager();
+      renderImportedBatches();
+      renderRulesDrawerContent();
+      updateSimulator();
+
+      if (statusText) statusText.textContent = 'Zresetowano wszystkie dane • VELOX';
+      const adminFeedback = document.getElementById('tourAdminFeedback');
+      if (adminFeedback) {
+        adminFeedback.className = 'feedback-msg feedback-ok';
+        adminFeedback.textContent = 'Zresetowano wszystkie turnieje, zapisy i wyniki.';
+      }
+    }
+
     function addPrizeTierRow(containerId, data = { from: 1, to: 3, reward: '100 zł', desc: '' }) {
       const container = document.getElementById(containerId);
       if (!container) return;
@@ -1953,6 +2008,7 @@
       isAdminLoggedIn = false;
       document.getElementById('gateOverlay').classList.add('hidden');
       document.getElementById('adminBarBtn').style.display = 'none';
+      document.getElementById('resetAllBarBtn').style.display = 'none';
       document.getElementById('logoutBarBtn').style.display = 'none';
       document.getElementById('adminDrawer').classList.remove('open');
       await syncFromSupabaseOptional();
@@ -1973,6 +2029,7 @@
         document.getElementById('gatePassword').value = '';
         document.getElementById('gateOverlay').classList.add('hidden');
         document.getElementById('adminBarBtn').style.display = 'inline-block';
+        document.getElementById('resetAllBarBtn').style.display = 'inline-block';
         document.getElementById('logoutBarBtn').style.display = 'inline-block';
         document.getElementById('adminDrawer').classList.add('open');
         await syncFromSupabaseOptional();
@@ -1990,6 +2047,7 @@
     function logoutAdmin() {
       isAdminLoggedIn = false;
       document.getElementById('adminBarBtn').style.display = 'none';
+      document.getElementById('resetAllBarBtn').style.display = 'none';
       document.getElementById('logoutBarBtn').style.display = 'none';
       document.getElementById('adminDrawer').classList.remove('open');
       document.getElementById('gateLoginForm').classList.remove('open');
@@ -3305,6 +3363,7 @@
     window.skipGateToLobby = skipGateToLobby;
     window.submitGateLogin = submitGateLogin;
     window.logoutAdmin = logoutAdmin;
+    window.resetAllTournamentData = resetAllTournamentData;
     window.openTournament = openTournament;
     window.backToLobby = backToLobby;
     window.createTournament = createTournament;
