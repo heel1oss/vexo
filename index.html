@@ -1327,7 +1327,7 @@
 
       <div class="admin-signups-box">
         <div class="imported-header">
-          <h4>Zapisani gracze w wybranym turnieju (Dodawanie bez limitu IP / Usuwanie)</h4>
+          <h4>Zapisani gracze w wybranym turnieju (Dodawanie / Usuwanie)</h4>
           <span class="imported-sub" id="adminSignupsCountLabel">0 zapisanych</span>
         </div>
         <div class="form-row-3" style="margin-bottom:12px;">
@@ -1572,7 +1572,6 @@
     let signupsMap = {};
     let localEntriesMap = {};
     let activeTournamentId = null;
-    let cachedClientIp = null;
 
     let livePlayers = [];
     let rawEntries = [];
@@ -1672,55 +1671,17 @@
       return `TOP ${a}–${b}`;
     }
 
-    function getOrCreateBrowserFallbackId() {
-      let id = localStorage.getItem('velox_browser_fallback_id');
-      if (!id) {
-        id = `dev-${Math.random().toString(36).slice(2, 10)}`;
-        localStorage.setItem('velox_browser_fallback_id', id);
-      }
-      return id;
-    }
-
-    async function fetchWithTimeout(url, timeoutMs = 2500) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
-      try {
-        const res = await fetch(url, { cache: 'no-store', signal: controller.signal });
-        if (!res.ok) return null;
-        return await res.json();
-      } catch {
-        return null;
-      } finally {
-        clearTimeout(timer);
-      }
-    }
-
-    async function fetchClientIp() {
-      if (cachedClientIp) return cachedClientIp;
-      const d1 = await fetchWithTimeout('https://api.ipify.org?format=json');
-      if (d1?.ip) { cachedClientIp = String(d1.ip).trim(); return cachedClientIp; }
-      const d2 = await fetchWithTimeout('https://api64.ipify.org?format=json');
-      if (d2?.ip) { cachedClientIp = String(d2.ip).trim(); return cachedClientIp; }
-      const d3 = await fetchWithTimeout('https://ipwho.is/');
-      if (d3?.ip) { cachedClientIp = String(d3.ip).trim(); return cachedClientIp; }
-      cachedClientIp = getOrCreateBrowserFallbackId();
-      return cachedClientIp;
-    }
-
-    function encodeContactMeta(contact, ip, addedByAdmin) {
+    function encodeContactMeta(contact, addedByAdmin) {
       const cleanContact = (contact || '').trim();
-      const tag = addedByAdmin ? '[ADMIN]' : (ip ? `[IP:${ip}]` : '');
-      if (!tag) return cleanContact;
+      const tag = addedByAdmin ? '[ADMIN]' : '[USER]';
       return cleanContact ? `${cleanContact} ${tag}` : tag;
     }
 
     function decodeContactMeta(rawContact) {
       const text = String(rawContact || '');
       const addedByAdmin = text.includes('[ADMIN]');
-      const ipMatch = text.match(/\[IP:([^\]]+)\]/);
-      const ip = addedByAdmin ? 'ADMIN' : (ipMatch ? ipMatch[1].trim() : '');
-      const cleanContact = text.replace(/\[ADMIN\]/g, '').replace(/\[IP:[^\]]+\]/g, '').trim();
-      return { cleanContact, ip, addedByAdmin };
+      const cleanContact = text.replace(/\[ADMIN\]/g, '').replace(/\[USER\]/g, '').replace(/\[IP:[^\]]+\]/g, '').trim();
+      return { cleanContact, addedByAdmin };
     }
 
     function loadPersistentState() {
@@ -1761,19 +1722,25 @@
     }
 
     async function syncFromSupabaseOptional() {
+      let hasRemoteTours = false;
       try {
         const { data: tData, error: tErr } = await supabase
           .from('tournaments')
           .select('*')
           .order('created_at', { ascending: true });
 
-        if (!tErr && Array.isArray(tData) && tData.length) {
-          const remoteTours = tData.map(normalizeTournament);
-          const mergedMap = new Map(remoteTours.map(t => [t.id, t]));
-          for (const loc of tournaments) {
-            if (!mergedMap.has(loc.id)) mergedMap.set(loc.id, loc);
+        if (!tErr && Array.isArray(tData)) {
+          hasRemoteTours = true;
+          if (tData.length) {
+            const remoteTours = tData.map(normalizeTournament);
+            const mergedMap = new Map(remoteTours.map(t => [t.id, t]));
+            for (const loc of tournaments) {
+              if (!mergedMap.has(loc.id)) mergedMap.set(loc.id, loc);
+            }
+            tournaments = Array.from(mergedMap.values());
+          } else {
+            tournaments = structuredClone(DEFAULT_TOURNAMENTS);
           }
-          tournaments = Array.from(mergedMap.values());
           savePersistentState();
         }
       } catch {}
@@ -1793,8 +1760,6 @@
           for (const r of sData) {
             if (!r.tournament_id || !r.nickname) continue;
             const meta = decodeContactMeta(r.contact);
-            const resolvedIp = r.ip_address || r.ip || meta.ip;
-            const resolvedAdmin = Boolean(r.added_by_admin) || meta.addedByAdmin;
             if (!grouped[r.tournament_id]) grouped[r.tournament_id] = [];
             const exists = grouped[r.tournament_id].some(
               item => item.nickname.toLowerCase() === String(r.nickname).trim().toLowerCase()
@@ -1804,17 +1769,18 @@
                 id: String(r.id || `${r.tournament_id}-${r.nickname}`),
                 nickname: String(r.nickname).trim(),
                 contact: meta.cleanContact,
-                ip: resolvedIp,
-                addedByAdmin: resolvedAdmin
+                addedByAdmin: meta.addedByAdmin
               });
             }
           }
 
-          for (const [tId, localList] of Object.entries(signupsMap)) {
-            if (!grouped[tId]) grouped[tId] = [];
-            for (const loc of localList) {
-              if (!grouped[tId].some(item => item.nickname.toLowerCase() === loc.nickname.toLowerCase())) {
-                grouped[tId].push(loc);
+          if (!hasRemoteTours) {
+            for (const [tId, localList] of Object.entries(signupsMap)) {
+              if (!grouped[tId]) grouped[tId] = [];
+              for (const loc of localList) {
+                if (!grouped[tId].some(item => item.nickname.toLowerCase() === loc.nickname.toLowerCase())) {
+                  grouped[tId].push(loc);
+                }
               }
             }
           }
@@ -1864,6 +1830,15 @@
               await refreshSignupsNow(false);
             }
           )
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'leaderboard_entries' },
+            async () => {
+              if (activeTournamentId && !isUserTypingInInput()) {
+                await loadLeaderboard();
+              }
+            }
+          )
           .subscribe();
       } catch {}
 
@@ -1876,12 +1851,12 @@
 
     async function resetAllTournamentData() {
       const confirmed = confirm(
-        'Na pewno zresetować WSZYSTKIE dane (turnieje, zapisy graczy oraz wyniki w tabeli) lokalnie i w bazie Supabase?'
+        'Na pewno zresetować WSZYSTKIE dane (turnieje, zapisy graczy oraz wyniki w tabeli) dla wszystkich w bazie i lokalnie?'
       );
       if (!confirmed) return;
 
       const statusText = document.getElementById('statusText');
-      if (statusText) statusText.textContent = 'Resetowanie danych...';
+      if (statusText) statusText.textContent = 'Resetowanie wszystkich danych...';
 
       tournaments = structuredClone(DEFAULT_TOURNAMENTS);
       signupsMap = {};
@@ -1890,7 +1865,6 @@
       rawEntries = [];
       playerGamesMap.clear();
       activeTournamentId = null;
-      cachedClientIp = null;
 
       try {
         for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -1903,11 +1877,17 @@
 
       savePersistentState();
 
+      let dbErr = '';
       try {
-        await supabase.from('tournament_registrations').delete().not('id', 'is', null);
-        await supabase.from('leaderboard_entries').delete().not('id', 'is', null);
-        await supabase.from('tournaments').delete().not('id', 'is', null);
-      } catch {}
+        const r1 = await supabase.from('tournament_registrations').delete().neq('id', 0);
+        if (r1.error) dbErr = r1.error.message;
+        const r2 = await supabase.from('leaderboard_entries').delete().neq('id', 0);
+        if (r2.error && !dbErr) dbErr = r2.error.message;
+        const r3 = await supabase.from('tournaments').delete().neq('id', '');
+        if (r3.error && !dbErr) dbErr = r3.error.message;
+      } catch (err) {
+        dbErr = err?.message || 'Błąd czyszczenia bazy';
+      }
 
       backToLobby();
       initNewTournamentBuilders();
@@ -1918,11 +1898,19 @@
       renderRulesDrawerContent();
       updateSimulator();
 
-      if (statusText) statusText.textContent = 'Zresetowano wszystkie dane • VELOX';
       const adminFeedback = document.getElementById('tourAdminFeedback');
-      if (adminFeedback) {
-        adminFeedback.className = 'feedback-msg feedback-ok';
-        adminFeedback.textContent = 'Zresetowano wszystkie turnieje, zapisy i wyniki.';
+      if (dbErr) {
+        if (statusText) statusText.textContent = 'Zresetowano lokalnie • VELOX';
+        if (adminFeedback) {
+          adminFeedback.className = 'feedback-msg feedback-err';
+          adminFeedback.textContent = `Zresetowano lokalnie, błąd bazy: ${dbErr}`;
+        }
+      } else {
+        if (statusText) statusText.textContent = 'Zresetowano wszystkie dane • VELOX';
+        if (adminFeedback) {
+          adminFeedback.className = 'feedback-msg feedback-ok';
+          adminFeedback.textContent = 'Zresetowano wszystkie dane (turnieje, zapisy, wyniki) u wszystkich.';
+        }
       }
     }
 
@@ -2289,24 +2277,10 @@
         return;
       }
 
-      const clientIp = await fetchClientIp();
-      const alreadyRegisteredFromIp = currentList.some(
-        p => !p.addedByAdmin && p.ip && clientIp && p.ip === clientIp
-      );
-
-      if (alreadyRegisteredFromIp) {
-        if (statusEl) {
-          statusEl.className = 'feedback-msg feedback-err';
-          statusEl.textContent = `Z tego IP (${clientIp}) zapisana jest już 1 osoba na ten turniej.`;
-        }
-        return;
-      }
-
       const entry = {
         id: `reg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
         nickname,
         contact,
-        ip: clientIp,
         addedByAdmin: false
       };
 
@@ -2320,7 +2294,7 @@
           .insert([{
             tournament_id: tournamentId,
             nickname,
-            contact: encodeContactMeta(contact, clientIp, false)
+            contact: encodeContactMeta(contact, false)
           }])
           .select();
 
@@ -2336,6 +2310,8 @@
 
       const syncRes = await syncFromSupabaseOptional();
 
+      if (nickInput) nickInput.value = '';
+      if (contactInput) contactInput.value = '';
       renderLobby();
       renderAdminSignupsManager();
       if (activeTournamentId === tournamentId) {
@@ -2391,7 +2367,6 @@
         id: `adm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
         nickname,
         contact,
-        ip: 'ADMIN',
         addedByAdmin: true
       };
 
@@ -2405,7 +2380,7 @@
           .insert([{
             tournament_id: tournamentId,
             nickname,
-            contact: encodeContactMeta(contact, 'ADMIN', true)
+            contact: encodeContactMeta(contact, true)
           }])
           .select();
         if (insErr) dbErrorMsg = insErr.message;
@@ -2425,7 +2400,7 @@
         feedback.textContent = `Dodano lokalnie, ale Supabase zwrócił błąd: ${dbErrorMsg}`;
       } else {
         feedback.className = 'feedback-msg feedback-ok';
-        feedback.textContent = `Admin dodał gracza ${nickname} do bazy (bez limitu IP).`;
+        feedback.textContent = `Admin dodał gracza ${nickname} do bazy.`;
       }
       renderAdminSignupsManager();
       renderLobby();
@@ -2477,7 +2452,7 @@
             <span class="imported-name">${escapeHtml(item.nickname)}</span>
             <span class="imported-sub">
               ${item.contact ? `Kontakt: <strong>${escapeHtml(item.contact)}</strong> • ` : ''}
-              ${item.addedByAdmin ? 'Dodany przez Admina (bez limitu IP)' : `IP: <strong>${escapeHtml(item.ip || 'brak')}</strong>`}
+              ${item.addedByAdmin ? 'Dodany przez Admina' : 'Zapis z lobby'}
             </span>
           </div>
           <button class="btn btn-danger" onclick="adminRemoveSignup('${escapeHtml(tournamentId).replace(/'/g, "\\'")}', '${escapeHtml(String(item.id)).replace(/'/g, "\\'")}')">
@@ -3142,7 +3117,7 @@
         if (activeTournamentId) {
           query = query.like('match_id', `${activeTournamentId}::%`);
         } else {
-          query = query.not('id', 'is', null);
+          query = query.neq('id', 0);
         }
         await query;
       } catch {}
