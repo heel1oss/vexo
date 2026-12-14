@@ -1408,7 +1408,7 @@
       <div class="scoring-header reveal delay-2">
         <div class="section-tag">Zaplanowane Turnieje</div>
         <div class="btn-group">
-          <button class="btn btn-ghost" style="padding: 8px 14px; font-size: 11px;" onclick="refreshSignupsNow()">
+          <button class="btn btn-ghost" style="padding: 8px 14px; font-size: 11px;" onclick="refreshSignupsNow(true)">
             Odśwież zapisanych ↻
           </button>
           <button class="btn btn-ghost" style="padding: 8px 14px; font-size: 11px;" onclick="toggleDrawer('rulesDrawer')">
@@ -1532,8 +1532,8 @@
     const ADMIN_USER = 'admin123';
     const ADMIN_PASS = '654321';
 
-    const STORAGE_PERSISTENT_KEY = 'velox_persistent_hub_v2';
-    const LEGACY_PERSISTENT_KEY = 'velox_persistent_hub_v1';
+    const STORAGE_PERSISTENT_KEY = 'velox_persistent_hub_v3';
+    const LEGACY_KEYS = ['velox_persistent_hub_v2', 'velox_persistent_hub_v1'];
 
     const DEFAULT_PRIZE_TIERS = [
       { from: 1, to: 1, reward: '50 zł', desc: 'Główna nagroda oraz tytuł zwycięzcy turnieju.' },
@@ -1606,16 +1606,21 @@
         ? raw.prizeTiers
         : null;
 
-      if (!prizeTiers && raw.prizes) {
-        if (Array.isArray(raw.prizes.prizeTiers) && raw.prizes.prizeTiers.length) {
-          prizeTiers = raw.prizes.prizeTiers;
+      let parsedPrizes = raw.prizes;
+      if (typeof parsedPrizes === 'string') {
+        try { parsedPrizes = JSON.parse(parsedPrizes); } catch { parsedPrizes = null; }
+      }
+
+      if (!prizeTiers && parsedPrizes) {
+        if (Array.isArray(parsedPrizes.prizeTiers) && parsedPrizes.prizeTiers.length) {
+          prizeTiers = parsedPrizes.prizeTiers;
         } else {
           prizeTiers = [
-            { from: 1, to: 1, reward: raw.prizes.top1 || '50 zł', desc: 'Nagroda za 1. miejsce.' },
-            { from: 2, to: 2, reward: raw.prizes.top2 || 'Karnet / 30 zł', desc: 'Nagroda za 2. miejsce.' },
-            { from: 3, to: 3, reward: raw.prizes.top3 || '20 zł', desc: 'Nagroda za 3. miejsce.' },
-            { from: 4, to: 10, reward: raw.prizes.top4_10 || 'Ranga DC + Skip Etapu', desc: 'Przywileje TOP 4–10.' },
-            { from: 11, to: 100, reward: raw.prizes.top11Plus || 'Ranga Uczestnika DC', desc: 'Ranga za udział.' }
+            { from: 1, to: 1, reward: parsedPrizes.top1 || '50 zł', desc: 'Nagroda za 1. miejsce.' },
+            { from: 2, to: 2, reward: parsedPrizes.top2 || 'Karnet / 30 zł', desc: 'Nagroda za 2. miejsce.' },
+            { from: 3, to: 3, reward: parsedPrizes.top3 || '20 zł', desc: 'Nagroda za 3. miejsce.' },
+            { from: 4, to: 10, reward: parsedPrizes.top4_10 || 'Ranga DC + Skip Etapu', desc: 'Przywileje TOP 4–10.' },
+            { from: 11, to: 100, reward: parsedPrizes.top11Plus || 'Ranga Uczestnika DC', desc: 'Ranga za udział.' }
           ];
         }
       }
@@ -1624,7 +1629,7 @@
         prizeTiers = structuredClone(DEFAULT_PRIZE_TIERS);
       }
 
-      const rawScoring = raw.scoring || raw.prizes?.scoring || DEFAULT_SCORING_CONFIG;
+      const rawScoring = raw.scoring || parsedPrizes?.scoring || DEFAULT_SCORING_CONFIG;
       const scoring = {
         winBonus: Number(rawScoring.winBonus ?? 9),
         killPoints: Number(rawScoring.killPoints ?? 1),
@@ -1638,7 +1643,7 @@
       };
 
       return {
-        id: raw.id,
+        id: String(raw.id),
         name: raw.name || 'VELOX CUP',
         date: raw.date || 'Termin wkrótce',
         description: raw.description || '',
@@ -1716,7 +1721,7 @@
     }
 
     function loadPersistentState() {
-      for (const key of [STORAGE_PERSISTENT_KEY, LEGACY_PERSISTENT_KEY]) {
+      for (const key of [STORAGE_PERSISTENT_KEY, ...LEGACY_KEYS]) {
         try {
           const raw = JSON.parse(localStorage.getItem(key) || 'null');
           if (raw && typeof raw === 'object') {
@@ -1745,11 +1750,27 @@
       }));
     }
 
+    function isUserTypingInInput() {
+      const active = document.activeElement;
+      if (!active) return false;
+      const tag = active.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    }
+
     async function syncFromSupabaseOptional() {
       try {
-        const { data: tData, error: tErr } = await supabase.from('tournaments').select('*');
+        const { data: tData, error: tErr } = await supabase
+          .from('tournaments')
+          .select('*')
+          .order('created_at', { ascending: true });
+
         if (!tErr && Array.isArray(tData) && tData.length) {
-          tournaments = tData.map(normalizeTournament);
+          const remoteTours = tData.map(normalizeTournament);
+          const mergedMap = new Map(remoteTours.map(t => [t.id, t]));
+          for (const loc of tournaments) {
+            if (!mergedMap.has(loc.id)) mergedMap.set(loc.id, loc);
+          }
+          tournaments = Array.from(mergedMap.values());
           savePersistentState();
         }
       } catch {}
@@ -1761,7 +1782,6 @@
           .order('id', { ascending: true });
 
         if (sErr) {
-          console.warn('Błąd odczytu zapisów z Supabase:', sErr.message);
           return { ok: false, error: sErr.message };
         }
 
@@ -1806,10 +1826,13 @@
       return { ok: true, count: 0 };
     }
 
-    async function refreshSignupsNow() {
+    async function refreshSignupsNow(forceRender = true) {
       await syncFromSupabaseOptional();
-      renderLobby();
-      renderAdminSignupsManager();
+      if (forceRender || !isUserTypingInInput()) {
+        renderLobby();
+        populateTournamentEditorSelect();
+        renderAdminSignupsManager();
+      }
       if (activeTournamentId) {
         const tour = tournaments.find(t => t.id === activeTournamentId);
         const list = signupsMap[activeTournamentId] || [];
@@ -1828,15 +1851,24 @@
             'postgres_changes',
             { event: '*', schema: 'public', table: 'tournament_registrations' },
             async () => {
-              await refreshSignupsNow();
+              await refreshSignupsNow(false);
+            }
+          )
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'tournaments' },
+            async () => {
+              await refreshSignupsNow(false);
             }
           )
           .subscribe();
       } catch {}
 
       setInterval(() => {
-        refreshSignupsNow();
-      }, 6000);
+        if (!isUserTypingInInput()) {
+          refreshSignupsNow(false);
+        }
+      }, 15000);
     }
 
     function addPrizeTierRow(containerId, data = { from: 1, to: 3, reward: '100 zł', desc: '' }) {
@@ -1978,13 +2010,17 @@
       }
 
       const previous = activeTournamentId || select.value || tournaments[0]?.id;
-      select.innerHTML = tournaments.map(t =>
+      const optionsHtml = tournaments.map(t =>
         `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)} (${escapeHtml(t.date)})</option>`
       ).join('');
-      if (previous && tournaments.some(t => t.id === previous)) {
-        select.value = previous;
+
+      if (select.innerHTML !== optionsHtml) {
+        select.innerHTML = optionsHtml;
+        if (previous && tournaments.some(t => t.id === previous)) {
+          select.value = previous;
+        }
+        loadTournamentIntoEditor();
       }
-      loadTournamentIntoEditor();
       renderAdminSignupsManager();
     }
 
@@ -2040,8 +2076,9 @@
       tournaments.push(newTour);
       savePersistentState();
 
+      let dbErrMsg = '';
       try {
-        await supabase.from('tournaments').insert([{
+        const { error: insErr } = await supabase.from('tournaments').insert([{
           id,
           name,
           date,
@@ -2050,11 +2087,19 @@
           capacity,
           prizes: { prizeTiers, scoring }
         }]);
-      } catch {}
+        if (insErr) dbErrMsg = insErr.message;
+      } catch (err) {
+        dbErrMsg = err?.message || 'Błąd zapisu turnieju do bazy';
+      }
 
       document.getElementById('newTourName').value = '';
-      feedback.className = 'feedback-msg feedback-ok';
-      feedback.textContent = `Utworzono turniej "${name}" z własnymi progami nagród i punktacji.`;
+      if (dbErrMsg) {
+        feedback.className = 'feedback-msg feedback-err';
+        feedback.textContent = `Zapisano lokalnie, ale Supabase zwrócił błąd: ${dbErrMsg}`;
+      } else {
+        feedback.className = 'feedback-msg feedback-ok';
+        feedback.textContent = `Utworzono turniej "${name}" w bazie i lobby.`;
+      }
       populateTournamentEditorSelect();
       renderLobby();
       renderRulesDrawerContent();
@@ -2088,25 +2133,32 @@
       tournaments[idx] = updated;
       savePersistentState();
 
+      let dbErrMsg = '';
       try {
-        await supabase.from('tournaments').update({
+        const { error: upErr } = await supabase.from('tournaments').upsert([{
+          id,
           name: updated.name,
           date: updated.date,
           description: updated.description,
           capacity: updated.capacity,
           reg_open: updated.regOpen,
           prizes: { prizeTiers, scoring }
-        }).eq('id', id);
-      } catch {}
+        }]);
+        if (upErr) dbErrMsg = upErr.message;
+      } catch (err) {
+        dbErrMsg = err?.message || 'Błąd aktualizacji turnieju';
+      }
 
-      feedback.className = 'feedback-msg feedback-ok';
-      feedback.textContent = `Zapisano zmiany w turnieju "${updated.name}".`;
+      if (dbErrMsg) {
+        feedback.className = 'feedback-msg feedback-err';
+        feedback.textContent = `Zapisano lokalnie, błąd bazy: ${dbErrMsg}`;
+      } else {
+        feedback.className = 'feedback-msg feedback-ok';
+        feedback.textContent = `Zapisano zmiany w turnieju "${updated.name}".`;
+      }
       renderLobby();
       renderRulesDrawerContent();
       updateSimulator();
-      if (activeTournamentId === id) {
-        openTournament(id);
-      }
     }
 
     async function deleteSelectedTournament() {
@@ -2136,20 +2188,9 @@
 
     async function registerForTournament(event, tournamentId) {
       event.preventDefault();
-      await syncFromSupabaseOptional();
-
-      const tour = tournaments.find(t => t.id === tournamentId);
       const statusEl = document.getElementById(`signup-msg-${tournamentId}`);
       const nickInput = document.getElementById(`signup-nick-${tournamentId}`);
       const contactInput = document.getElementById(`signup-contact-${tournamentId}`);
-
-      if (!tour || !tour.regOpen) {
-        if (statusEl) {
-          statusEl.className = 'feedback-msg feedback-err';
-          statusEl.textContent = 'Zapisy do tego turnieju są obecnie zamknięte.';
-        }
-        return;
-      }
 
       const nickname = (nickInput?.value || '').trim();
       const contact = (contactInput?.value || '').trim();
@@ -2158,6 +2199,17 @@
         if (statusEl) {
           statusEl.className = 'feedback-msg feedback-err';
           statusEl.textContent = 'Wpisz swój nick, aby się zapisać.';
+        }
+        return;
+      }
+
+      await syncFromSupabaseOptional();
+
+      const tour = tournaments.find(t => t.id === tournamentId);
+      if (!tour || !tour.regOpen) {
+        if (statusEl) {
+          statusEl.className = 'feedback-msg feedback-err';
+          statusEl.textContent = 'Zapisy do tego turnieju są obecnie zamknięte.';
         }
         return;
       }
@@ -2226,8 +2278,6 @@
 
       const syncRes = await syncFromSupabaseOptional();
 
-      if (nickInput) nickInput.value = '';
-      if (contactInput) contactInput.value = '';
       renderLobby();
       renderAdminSignupsManager();
       if (activeTournamentId === tournamentId) {
@@ -2243,7 +2293,7 @@
           updatedMsg.textContent = `Zapisano lokalnie, ale Supabase zwrócił błąd: ${dbErrorMsg}`;
         } else if (syncRes && syncRes.ok === false) {
           updatedMsg.className = 'feedback-msg feedback-err';
-          updatedMsg.textContent = `Zapisano, ale odczyt z bazy ma błąd RLS: ${syncRes.error}`;
+          updatedMsg.textContent = `Zapisano, ale odczyt z bazy ma błąd: ${syncRes.error}`;
         } else {
           updatedMsg.className = 'feedback-msg feedback-ok';
           updatedMsg.textContent = `Zapisano gracza ${nickname} do bazy!`;
@@ -2290,8 +2340,9 @@
       signupsMap[tournamentId] = [...currentList, entry];
       savePersistentState();
 
+      let dbErrorMsg = '';
       try {
-        const { data: inserted } = await supabase
+        const { data: inserted, error: insErr } = await supabase
           .from('tournament_registrations')
           .insert([{
             tournament_id: tournamentId,
@@ -2299,17 +2350,25 @@
             contact: encodeContactMeta(contact, 'ADMIN', true)
           }])
           .select();
-        if (inserted && inserted[0]?.id) {
+        if (insErr) dbErrorMsg = insErr.message;
+        else if (inserted && inserted[0]?.id) {
           entry.id = String(inserted[0].id);
           savePersistentState();
         }
-      } catch {}
+      } catch (err) {
+        dbErrorMsg = err?.message || 'Błąd zapisu do bazy';
+      }
 
       await syncFromSupabaseOptional();
       nickInput.value = '';
       contactInput.value = '';
-      feedback.className = 'feedback-msg feedback-ok';
-      feedback.textContent = `Admin dodał gracza ${nickname} (bez limitu IP).`;
+      if (dbErrorMsg) {
+        feedback.className = 'feedback-msg feedback-err';
+        feedback.textContent = `Dodano lokalnie, ale Supabase zwrócił błąd: ${dbErrorMsg}`;
+      } else {
+        feedback.className = 'feedback-msg feedback-ok';
+        feedback.textContent = `Admin dodał gracza ${nickname} do bazy (bez limitu IP).`;
+      }
       renderAdminSignupsManager();
       renderLobby();
     }
@@ -2374,6 +2433,15 @@
       const grid = document.getElementById('tournamentsGrid');
       if (!grid) return;
 
+      const draftValues = {};
+      for (const t of tournaments) {
+        const nVal = document.getElementById(`signup-nick-${t.id}`)?.value;
+        const cVal = document.getElementById(`signup-contact-${t.id}`)?.value;
+        if (nVal || cVal) {
+          draftValues[t.id] = { nick: nVal || '', contact: cVal || '' };
+        }
+      }
+
       if (!tournaments.length) {
         grid.innerHTML = `
           <div class="empty-state" style="grid-column: 1 / -1;">
@@ -2396,6 +2464,9 @@
           .map(pt => `<span>🏆 <strong>${escapeHtml(formatPrizeRangeLabel(pt.from, pt.to))}:</strong> ${escapeHtml(pt.reward)}</span>`)
           .join(' • ');
 
+        const savedNick = escapeHtml(draftValues[t.id]?.nick || '');
+        const savedContact = escapeHtml(draftValues[t.id]?.contact || '');
+
         return `
           <div class="tournament-card">
             <div>
@@ -2414,8 +2485,8 @@
               ${t.regOpen ? `
                 <div class="signup-box">
                   <form class="signup-row" onsubmit="registerForTournament(event, '${escapeHtml(t.id).replace(/'/g, "\\'")}')">
-                    <input type="text" class="inline-input" id="signup-nick-${escapeHtml(t.id)}" placeholder="Twój nick (np. VELOX ...)" />
-                    <input type="text" class="inline-input" id="signup-contact-${escapeHtml(t.id)}" placeholder="Discord / Epic (opcjonalnie)" />
+                    <input type="text" class="inline-input" id="signup-nick-${escapeHtml(t.id)}" value="${savedNick}" placeholder="Twój nick (np. VELOX ...)" />
+                    <input type="text" class="inline-input" id="signup-contact-${escapeHtml(t.id)}" value="${savedContact}" placeholder="Discord / Epic (opcjonalnie)" />
                     <button type="submit" class="btn btn-primary" style="padding:9px 14px; font-size:11px;">Zapisz się</button>
                   </form>
                   <div class="feedback-msg" id="signup-msg-${escapeHtml(t.id)}" style="margin-top:6px; min-height:14px;"></div>
